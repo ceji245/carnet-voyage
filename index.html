@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8f4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Mon carnet de voyage</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root{--ink:#24352b;--muted:#758078;--paper:#f7f8f4;--card:#fff;--line:#e6eae3;--green:#287A43;--orange:#B87920;--purple:#8055AD;--accent:#426b50}
+    *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    header{padding:18px 18px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{font-weight:750;font-size:19px;letter-spacing:-.4px}.sub{color:var(--muted);font-size:12px;margin-top:3px}
+    .wrap{max-width:980px;margin:auto;padding:0 14px 90px}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
+    .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+    .stat strong{font-size:21px;display:block}.stat span{font-size:11px;color:var(--muted)}
+    .mapbox{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+    .maphead{padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .maptitle{font-weight:700}.crumb{font-size:12px;color:var(--muted);margin-top:3px}
+    #map{height:48vh;min-height:320px;max-height:560px;background:#eaf0ed}
+    .mapfoot{padding:10px 14px;display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+    .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+    .toolbar{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+    input,select,textarea,button{font:inherit}
+    input,select,textarea{border:1px solid var(--line);border-radius:12px;padding:11px;background:white;color:var(--ink);min-width:0}
+    .search{flex:1;min-width:150px}
+    button{border:0;border-radius:12px;padding:11px 14px;background:#e9eee8;color:var(--ink);font-weight:650;cursor:pointer}
+    button.primary{background:var(--accent);color:white}.small{padding:8px 10px;font-size:12px}
+    .section-title{font-size:16px;font-weight:750;margin:18px 2px 9px}
+    .list{display:grid;gap:8px}
+    .place{background:white;border:1px solid var(--line);border-radius:15px;padding:12px;display:flex;align-items:center;gap:10px}
+    .place-main{flex:1;min-width:0}.place-name{font-weight:700}.place-meta{font-size:12px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+    .status-select{max-width:125px;padding:8px;font-size:12px}
+    .empty{background:white;border:1px dashed #cfd8ce;border-radius:15px;padding:22px;text-align:center;color:var(--muted);font-size:13px}
+    .bottom{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;z-index:500}
+    .bottom button{flex:1;max-width:220px}
+    .modal{position:fixed;inset:0;background:#14201877;display:none;align-items:flex-end;justify-content:center;z-index:1000}
+    .modal.open{display:flex}.sheet{background:var(--paper);width:min(100%,620px);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom))}
+    .sheet h2{margin:0 0 14px;font-size:20px}.field{display:grid;gap:6px;margin:11px 0}.field label{font-size:12px;color:var(--muted);font-weight:650}
+    .field input,.field select,.field textarea{width:100%}.field textarea{min-height:78px;resize:vertical}
+    .row{display:flex;gap:8px}.row>*{flex:1}.actions{display:flex;gap:8px;margin-top:16px}.actions button{flex:1}
+    .dates{display:flex;gap:6px;flex-wrap:wrap}.datechip{font-size:12px;background:#edf1eb;border-radius:20px;padding:6px 9px}
+    .hint{font-size:11px;color:var(--muted);line-height:1.45;margin:8px 0}
+    .back{background:transparent;padding:4px 8px;color:var(--accent)}
+    .leaflet-interactive{transition:fill-opacity .12s,stroke .12s,stroke-width .12s}.leaflet-popup-content-wrapper{border-radius:12px}.leaflet-container{font:inherit}
+    @media(min-width:760px){.wrap{padding-top:8px}.layout{display:grid;grid-template-columns:1.3fr .9fr;gap:16px;align-items:start}#map{height:65vh}.stats{margin-top:12px}.list{max-height:65vh;overflow:auto;padding-right:2px}}
+  </style>
+</head>
+<body>
+<header><div><div class="brand">✳ Mon carnet de voyage</div><div class="sub">Le monde à ton rythme</div></div><button class="small" id="exportBtn">Exporter</button></header>
+<main class="wrap">
+  <div class="stats">
+    <div class="stat"><strong id="visitedPct">0 %</strong><span>de lieux découverts</span></div>
+    <div class="stat"><strong id="visitedCount">0</strong><span>lieux visités ou à refaire</span></div>
+    <div class="stat"><strong id="totalCount">2</strong><span>lieux enregistrés</span></div>
+  </div>
+  <div class="layout">
+    <section class="mapbox">
+      <div class="maphead"><div><div class="maptitle" id="mapTitle">Le monde</div><div class="crumb" id="breadcrumb">Carte mondiale · touche un pays pour l'explorer</div></div><button id="backBtn" class="small" style="display:none">← Retour</button></div>
+      <div id="map"></div><div id="regionNav" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px"></div>
+      <div class="mapfoot"><span><i class="dot" style="background:#287A43"></i>Visité</span><span><i class="dot" style="background:#B87920"></i>À visiter</span><span><i class="dot" style="background:#8055AD"></i>À refaire</span><span>Territoires : progression · contour pointillé = aucun lieu</span></div>
+    </section>
+    <section>
+      <div class="toolbar">
+        <input id="search" class="search" placeholder="Rechercher un lieu…">
+        <button class="primary" id="addBtn">＋ Ajouter</button>
+      </div>
+      <div class="toolbar" style="margin-top:0">
+        <select id="statusFilter"><option value="">Tous les statuts</option><option value="visited">Visités</option><option value="todo">À visiter</option><option value="again">À refaire</option></select>
+        <select id="categoryFilter"><option value="">Toutes catégories</option><option>Villes</option><option>Parcs naturels</option><option>Randonnées</option><option>Activités sportives</option><option>Visites historiques</option></select>
+      </div>
+      <div class="section-title" id="listTitle">Mes lieux</div>
+      <div class="list" id="placesList"></div>
+    </section>
+  </div>
+  <p class="hint">Les données sont enregistrées sur cet appareil. Les frontières géographiques nécessitent une connexion internet au premier chargement. Pense à exporter régulièrement une sauvegarde JSON.</p>
+</main>
+<nav class="bottom"><button id="worldBtn">🌍 Monde</button><button id="addBottom" class="primary">＋ Nouveau lieu</button></nav>
+
+<div class="modal" id="modal"><div class="sheet">
+  <h2 id="modalTitle">Ajouter un lieu</h2>
+  <form id="placeForm">
+    <input type="hidden" id="placeId">
+    <div class="field"><label for="name">Nom du lieu *</label><input id="name" required placeholder="Ex. Parc national des Écrins"></div>
+    <div class="row">
+      <div class="field"><label for="category">Catégorie *</label><select id="category" required><option>Villes</option><option>Parcs naturels</option><option>Randonnées</option><option>Activités sportives</option><option>Visites historiques</option></select></div>
+      <div class="field"><label for="status">Statut *</label><select id="status"><option value="visited">Visité</option><option value="todo">À visiter</option><option value="again">À refaire</option></select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="country">Pays *</label><input id="country" required placeholder="France"></div>
+      <div class="field"><label for="region">Région / subdivision</label><input id="region" placeholder="Normandie"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="lat">Latitude *</label><input id="lat" type="number" step="any" required placeholder="48.8566"></div>
+      <div class="field"><label for="lng">Longitude *</label><input id="lng" type="number" step="any" required placeholder="2.3522"></div>
+    </div>
+    <p class="hint">Astuce : touche un point sur la carte pour préremplir les coordonnées, puis complète les informations.</p>
+    <div class="field"><label>Dates de visite (tu peux en ajouter plusieurs)</label><div class="row"><input id="dateInput" type="date"><button type="button" id="addDateBtn" class="small">Ajouter date</button></div><div class="dates" id="dateChips"></div></div>
+    <div class="field"><label for="comment">Commentaire personnel</label><textarea id="comment" placeholder="Un souvenir, une envie, une adresse…"></textarea></div>
+    <div class="actions"><button type="button" id="cancelBtn">Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+    <button type="button" id="deleteBtn" style="display:none;width:100%;margin-top:8px;color:#a33;background:#f8e9e7">Supprimer ce lieu</button>
+  </form>
+</div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
+<script>
+const KEY='carnet-voyage-v1';
+const seed=[
+ {id:'demo-paris',name:'Paris',category:'Villes',country:'France',region:'Île-de-France',status:'visited',dates:[],comment:'Exemple de démonstration',lat:48.8566,lng:2.3522},
+ {id:'demo-rouen',name:'Rouen',category:'Villes',country:'France',region:'Normandie',status:'todo',dates:[],comment:'Exemple de démonstration',lat:49.4432,lng:1.0993}
+];
+let places=JSON.parse(localStorage.getItem(KEY)||'null')||seed;
+let map, markerLayer, boundaryLayer, level='world', selectedCountry=null, draftDates=[];
+const colors={visited:'#287A43',todo:'#B87920',again:'#8055AD'};
+const statusNames={visited:'Visité',todo:'À visiter',again:'À refaire'};
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(places));renderList();updateStats();drawMarkers();refreshBoundary();}
+function updateStats(){let scoped=places.filter(scope),done=scoped.filter(p=>p.status!=='todo').length;$('totalCount').textContent=scoped.length;$('visitedCount').textContent=done;$('visitedPct').textContent=(scoped.length?Math.round(done/scoped.length*100):0)+' %'}
+let selectedContinent=null, countryParent=null, continentData=null, selectedRegion=null, worldData=null, franceData=null, viewToken=0;
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const frenchNames=new Intl.DisplayNames(['fr'],{type:'region'});
+function countryName(f){let p=f.properties;let code=p['ISO3166-1-Alpha-2']||p.ISO_A2;return code&&/^[A-Z]{2}$/.test(code)?frenchNames.of(code):p.name||p.ADMIN||''}
+function regionName(f){return f.properties.nom||f.properties.name||f.properties.libelle||''}
+function same(a,b){return norm(a)===norm(b)}
+const groups={Europe:'AL AD AT BY BE BA BG HR CY CZ DK EE FI FR DE GR HU IS IE IT XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO RU SM RS SK SI ES SE CH UA GB VA FO GI GG IM JE SJ AX',Asie:'AF AM AZ BH BD BT BN KH CN GE HK IN ID IR IQ IL JP JO KZ KW KG LA LB MO MY MV MN MM NP KP OM PK PS PH QA SA SG KR LK SY TW TJ TH TL TR TM AE UZ VN YE',Afrique:'DZ AO BJ BW BF BI CV CM CF TD KM CG CD DJ EG GQ ER SZ ET GA GM GH GN GW CI KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW EH RE YT SH', 'Amérique du Nord':'AG BS BB BZ CA CR CU DM DO SV GD GT HT HN JM MX NI PA KN LC VC TT US GL BM PR GP MQ AW CW SX BQ AI VG VI KY MS TC BL MF PM', 'Amérique du Sud':'AR BO BR CL CO EC GY PY PE SR UY VE FK GF', Océanie:'AU FJ KI MH FM NR NZ PW PG WS SB TO TV VU NC PF GU MP AS CK NU WF TK PN NF', Antarctique:'AQ TF HM GS BV'};
+function continentOf(f){let p=f.properties,code=p['ISO3166-1-Alpha-2']||p.ISO_A2;return Object.keys(groups).find(k=>groups[k].split(' ').includes(code))||({'Kosovo':'Europe','Somaliland':'Afrique','Northern Cyprus':'Asie'}[p.name||p.ADMIN])||null}
+function continentForCountry(n){let f=worldData?.features.find(f=>same(countryName(f),n));return f?continentOf(f):null}
+function continentPlaces(n){return places.filter(p=>continentForCountry(p.country)===n)}
+function scope(p){return level==='world'||(level==='continent'?continentForCountry(p.country)===selectedContinent:same(p.country,selectedCountry)&&(level!=='region'||same(p.region,selectedRegion)))}
+function worldShapes(){if(continentData)return continentData;let features=[];for(let n of Object.keys(groups)){let fs=worldData.features.filter(f=>continentOf(f)===n&&!same(countryName(f),'France'));if(!fs.length)continue;let merged=turf.dissolve(turf.flatten(turf.featureCollection(fs)));let polygons=merged.features.flatMap(f=>f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates);features.push({type:'Feature',properties:{continent:n},geometry:{type:'MultiPolygon',coordinates:polygons}})}let france=worldData.features.find(f=>same(countryName(f),'France'));if(france)features.push(france);return continentData={type:'FeatureCollection',features}}
+function info(f){if(level==='world'&&f.properties.continent){let n=f.properties.continent;return [n,continentPlaces(n)]}if(level==='world'||level==='continent'){let n=countryName(f);return [n,territoryPlaces(n)]}if(level==='country'&&same(selectedCountry,'France')){let n=regionName(f);return [n,territoryPlaces(selectedCountry,n)]}let n=selectedRegion||selectedCountry;return [n,territoryPlaces(selectedCountry,selectedRegion)]}
+function territoryPlaces(country,region){return places.filter(p=>same(p.country,country)&&(!region||same(p.region,region)))}
+function pct(arr){return arr.length?arr.filter(p=>p.status!=='todo').length/arr.length:0}
+function styleFor(arr){return {color:'#fff',weight:1.2,fillColor:blend(pct(arr)),fillOpacity:1,dashArray:arr.length?null:'3 3'}}
+function tooltip(name,arr){return escapeHtml(name)+' · '+Math.round(pct(arr)*100)+' % · '+(arr.length?arr.length+' lieu(x)':'aucun lieu enregistré')}
+function blend(p){let stops=[[0,[236,236,236]],[.2,[216,233,219]],[.4,[179,214,185]],[.6,[133,190,145]],[.8,[85,156,105]],[1,[40,122,67]]];let i=0;while(i<stops.length-2&&p>stops[i+1][0])i++;let [a,ca]=stops[i],[b,cb]=stops[i+1],t=(p-a)/(b-a);return `rgb(${ca.map((v,j)=>Math.round(v+(cb[j]-v)*t)).join(',')})`}
+let tiles;
+function initMap(){map=L.map('map',{zoomControl:false,worldCopyJump:false,zoomSnap:0.1,zoomDelta:0.5,minZoom:0,maxZoom:18}).setView([25,5],2);L.control.zoom({position:'bottomright'}).addTo(map);tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});markerLayer=L.layerGroup().addTo(map);loadWorld()}
+function hoverTerritory(l){
+ l.on('mouseover',()=>{l.setStyle({color:'#315d42',weight:2.5,fillOpacity:0.78,dashArray:null});});
+ l.on('mouseout',()=>{if(boundaryLayer&&boundaryLayer.hasLayer(l))l.setStyle(styleFor(info(l.feature)[1]));});
+}
+function focusBounds(bounds,maxZoom=14){if(!bounds||!bounds.isValid())return;map.stop();map.invalidateSize({pan:false});map.fitBounds(bounds,{padding:[10,10],maxZoom,animate:false});}
+function clearBoundary(){if(boundaryLayer){map.removeLayer(boundaryLayer);boundaryLayer=null}}
+function refreshBoundary(){if(!boundaryLayer)return;boundaryLayer.eachLayer(l=>{if(!l.feature)return;let [n,arr]=info(l.feature);l.setStyle(styleFor(arr));if(l.getTooltip())l.setTooltipContent(tooltip(n,arr))})}
+function header(title,crumb){$('mapTitle').textContent=title;$('breadcrumb').textContent=crumb;$('backBtn').style.display=level==='world'?'none':'inline-block';drawMarkers();renderList();updateStats()}
+async function getGeo(url){let r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function loadWorld(){let token=++viewToken;level='world';selectedCountry=null;selectedRegion=null;selectedContinent=null;countryParent=null;clearBoundary();if(map.hasLayer(tiles))map.removeLayer(tiles);map.setMaxBounds(null);map.setView([20,0],1);header('Le monde','Carte mondiale · touche un continent ou la France');try{worldData=worldData||await getGeo('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson');if(token!==viewToken)return;boundaryLayer=L.geoJSON(worldShapes(),{style:f=>styleFor(info(f)[1]),onEachFeature:(f,l)=>{let [n,arr]=info(f);l.bindTooltip(tooltip(n,arr));hoverTerritory(l);l.on('click',()=>f.properties.continent?openContinent(n):openCountry(n,f,'world'))}}).addTo(map);focusBounds(L.latLngBounds([[-60,-180],[83,180]]),3);drawMarkers();renderList();updateStats()}catch(e){if(token===viewToken)$('breadcrumb').textContent='Frontières indisponibles · '+e.message}}
+function openContinent(n){++viewToken;level='continent';selectedContinent=n;selectedCountry=null;selectedRegion=null;clearBoundary();header(n,'Monde › '+n);let fs=worldData.features.filter(f=>continentOf(f)===n);boundaryLayer=L.geoJSON(fs,{style:f=>styleFor(info(f)[1]),onEachFeature:(f,l)=>{let [name,arr]=info(f);l.bindTooltip(tooltip(name,arr));hoverTerritory(l);l.on('click',()=>openCountry(name,f,'continent'))}}).addTo(map);if(n==='Europe')focusBounds(L.latLngBounds([[34,-25],[72,45]]));else if(n==='Asie')focusBounds(L.latLngBounds([[-12,25],[80,180]]));else if(n==='Océanie')focusBounds(L.latLngBounds([[-50,110],[25,180]]));else fitLayer(boundaryLayer);drawMarkers()}
+function fitLayer(layer){let bounds=layer.getBounds();focusBounds(bounds)}
+async function openCountry(country,feature,parent){if(parent)countryParent=parent;let token=++viewToken;level='country';selectedCountry=country;selectedRegion=null;clearBoundary();if(map.hasLayer(tiles))map.removeLayer(tiles);header(country,'Monde › '+(countryParent==='continent'?selectedContinent+' › ':'')+country);try{if(same(country,'France')){franceData=franceData||await getGeo('https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/regions-version-simplifiee.geojson');if(token!==viewToken)return;boundaryLayer=L.geoJSON(franceData,{style:f=>styleFor(territoryPlaces(country,regionName(f))),onEachFeature:(f,l)=>{let n=regionName(f);l.bindTooltip(tooltip(n,territoryPlaces(country,n)));hoverTerritory(l);l.on('click',()=>openRegion(f))}}).addTo(map);focusBounds(L.latLngBounds([[41,-5.5],[51.5,10]]));renderRegionButtons()}else{if(!feature)feature=worldData?.features.find(f=>same(countryName(f),country));if(feature){boundaryLayer=L.geoJSON(feature,{style:()=>styleFor(territoryPlaces(country))}).addTo(map);fitLayer(boundaryLayer)}}drawMarkers()}catch(e){if(token===viewToken)$('breadcrumb').textContent='Régions indisponibles · réessaie avec une connexion internet'}}
+function openRegion(f){++viewToken;level='region';selectedRegion=regionName(f);clearBoundary();header(selectedRegion,'Monde › France › '+selectedRegion);boundaryLayer=L.geoJSON(f,{style:()=>styleFor(territoryPlaces(selectedCountry,selectedRegion))}).addTo(map);fitLayer(boundaryLayer);drawMarkers()}
+function renderRegionButtons(){let el=$('regionNav');el.replaceChildren();if(level!=='country'||!same(selectedCountry,'France')||!franceData)return;franceData.features.slice().sort((a,b)=>regionName(a).localeCompare(regionName(b),'fr')).forEach(f=>{let b=document.createElement('button');b.className='small';let n=regionName(f),arr=territoryPlaces('France',n);b.textContent=n+' · '+Math.round(pct(arr)*100)+' %';b.style.background=blend(pct(arr));if(!arr.length)b.style.border='1px dashed #9ba69d';b.onclick=()=>openRegion(f);el.append(b)})}
+function drawMarkers(){if(!map||!markerLayer)return;markerLayer.clearLayers();if(level==='world'||level==='continent')return;places.filter(scope).forEach(p=>{let m=L.circleMarker([p.lat,p.lng],{radius:8,color:'#fff',weight:2,fillColor:colors[p.status],fillOpacity:1}).addTo(markerLayer);m.bindPopup(`<b>${escapeHtml(p.name)}</b><br>${statusNames[p.status]} · ${escapeHtml(p.category)}<br><button onclick="editPlace('${p.id}')">Modifier</button>`)});}
+function renderList(){renderRegionButtons();let q=$('search').value.toLowerCase(),s=$('statusFilter').value,c=$('categoryFilter').value;let arr=places.filter(p=>(!q||(p.name+' '+p.country+' '+p.region).toLowerCase().includes(q))&&(!s||p.status===s)&&(!c||p.category===c)&&scope(p)).sort((a,b)=>a.name.localeCompare(b.name,'fr'));$('listTitle').textContent=level==='world'?'Mes lieux':`Lieux · ${selectedRegion||selectedCountry||selectedContinent}`;$('placesList').innerHTML=arr.length?arr.map(p=>`<div class="place"><span class="dot" style="width:11px;height:11px;background:${colors[p.status]}"></span><div class="place-main"><div class="place-name">${escapeHtml(p.name)}</div><div class="place-meta">${escapeHtml(p.category)} · ${escapeHtml(p.region||p.country)}${p.dates?.length?' · '+p.dates.length+' date(s)':''}</div></div><select class="status-select" aria-label="Statut" onchange="changeStatus('${p.id}',this.value)"><option value="visited" ${p.status==='visited'?'selected':''}>Visité</option><option value="todo" ${p.status==='todo'?'selected':''}>À visiter</option><option value="again" ${p.status==='again'?'selected':''}>À refaire</option></select><button class="small" onclick="editPlace('${p.id}')">✎</button></div>`).join(''):'<div class="empty">Aucun lieu ici pour le moment.<br>Ajoute ta première destination !</div>'}
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.changeStatus=(id,status)=>{let p=places.find(x=>x.id===id);if(p){p.status=status;save()}}
+window.editPlace=id=>{let p=places.find(x=>x.id===id);if(!p)return;openForm(p)}
+function openForm(p=null){$('placeForm').reset();$('placeId').value=p?.id||'';$('modalTitle').textContent=p?'Modifier le lieu':'Ajouter un lieu';$('name').value=p?.name||'';$('category').value=p?.category||'Villes';$('status').value=p?.status||'todo';$('country').value=p?.country||selectedCountry||'';$('region').value=p?.region||selectedRegion||'';$('lat').value=p?.lat??'';$('lng').value=p?.lng??'';$('comment').value=p?.comment||'';draftDates=[...(p?.dates||[])];renderDateChips();$('deleteBtn').style.display=p?'block':'none';$('modal').classList.add('open')}
+function renderDateChips(){$('dateChips').innerHTML=draftDates.map((d,i)=>`<span class="datechip">${d} <button type="button" onclick="removeDate(${i})" style="padding:0 0 0 5px;background:none">×</button></span>`).join('')}
+window.removeDate=i=>{draftDates.splice(i,1);renderDateChips()}
+$('addDateBtn').onclick=()=>{let d=$('dateInput').value;if(d&&!draftDates.includes(d)){draftDates.push(d);draftDates.sort();renderDateChips();$('dateInput').value=''}}
+$('addBtn').onclick=$('addBottom').onclick=()=>openForm();
+$('cancelBtn').onclick=()=>$('modal').classList.remove('open');
+$('placeForm').onsubmit=e=>{e.preventDefault();let id=$('placeId').value||'p-'+Date.now();let p={id,name:$('name').value.trim(),category:$('category').value,status:$('status').value,country:$('country').value.trim(),region:$('region').value.trim(),lat:Number($('lat').value),lng:Number($('lng').value),dates:draftDates,comment:$('comment').value.trim()};if(!p.name||!p.country||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return;let i=places.findIndex(x=>x.id===id);if(i>=0)places[i]=p;else places.push(p);$('modal').classList.remove('open');save();if(level==='country'&&p.country.toLowerCase()!==selectedCountry.toLowerCase())loadWorld();if(scope(p)&&level!=='world')map.panTo([p.lat,p.lng]);};
+$('deleteBtn').onclick=()=>{let id=$('placeId').value;if(confirm('Supprimer définitivement ce lieu ?')){places=places.filter(p=>p.id!==id);$('modal').classList.remove('open');save()}};
+$('search').oninput=renderList;$('statusFilter').onchange=renderList;$('categoryFilter').onchange=renderList;
+$('backBtn').onclick=()=>level==='region'?openCountry(selectedCountry):level==='country'&&countryParent==='continent'?openContinent(selectedContinent):loadWorld();$('worldBtn').onclick=loadWorld;
+$('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),places},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mon-carnet-de-voyage.json';a.click();URL.revokeObjectURL(a.href)};
+initMap();updateStats();renderList();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
