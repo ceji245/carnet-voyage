@@ -18,3 +18,6 @@ Créer une clé sur https://myprojects.geoapify.com/ et la saisir dans Importer.
 
 ## Limites
 Stockage localStorage V4 conservé, pas de migration IndexedDB. Sauvegardes Drive manuelles, pas de synchronisation automatique. Les cartes et bibliothèques externes nécessitent une connexion ; le cache PWA ne garantit pas une utilisation intégralement hors ligne. Le géocodage et OAuth nécessitent une configuration personnelle et n'ont pas été testés en conditions réelles. Syntaxe JS vérifiée uniquement. Les limites géographiques V4 restent inchangées.
+
+## V6 — iPhone
+Remplacer les fichiers sur GitHub sans supprimer la PWA. Vérifier V6 dans le titre. Sauvegarde > Exporter et partager : choisir Drive si disponible, sinon Fichiers puis transférer le JSON. Vérifier la copie. OAuth est préchargé et déclenché directement au clic, mais reste dépendant d’iOS. Le partage ne confirme pas une sauvegarde Drive. La clé de stockage reste inchangée.
